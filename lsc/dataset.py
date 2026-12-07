@@ -12,7 +12,7 @@ from .tracker import HandObservation
 META_COLS = ["person", "label", "handedness", "width", "height"]
 LM_COLS = [f"lm{i}_{a}" for i in range(21) for a in "xyz"]
 WL_COLS = [f"wl{i}_{a}" for i in range(21) for a in "xyz"]
-COLUMNS = META_COLS + LM_COLS + WL_COLS
+COLUMNS = META_COLS + LM_COLS + WL_COLS + ["frame"]   # frame: índice en la secuencia (-1 si no aplica)
 
 
 class SampleWriter:
@@ -26,10 +26,10 @@ class SampleWriter:
         if new:
             self._w.writerow(COLUMNS)
 
-    def write(self, person: str, label: str, hand: HandObservation, w: int, h: int):
+    def write(self, person: str, label: str, hand: HandObservation, w: int, h: int, frame: int = -1):
         self._w.writerow([person, label, hand.handedness, w, h,
                           *np.round(hand.landmarks.ravel(), 6),
-                          *np.round(hand.world.ravel(), 6)])
+                          *np.round(hand.world.ravel(), 6), frame])
 
     def close(self):
         self._f.close()
@@ -43,7 +43,18 @@ def load_raw(data_dirs):
     files = sorted(f for d in data_dirs for f in Path(d).glob("*.csv"))
     if not files:
         raise FileNotFoundError(f"No hay CSV en {data_dirs}. Graba datos con scripts/collect.py")
-    return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    if "frame" not in df:
+        df["frame"] = -1
+    df["frame"] = df["frame"].fillna(-1).astype(int)
+    return df
+
+
+def filter_frames(df, min_frame: int):
+    """Quita los primeros frames de cada secuencia (transición hacia la seña). -1 = sin secuencia, se conserva."""
+    if min_frame <= 0:
+        return df
+    return df[(df["frame"] < 0) | (df["frame"] >= min_frame)].reset_index(drop=True)
 
 
 def to_features(df) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

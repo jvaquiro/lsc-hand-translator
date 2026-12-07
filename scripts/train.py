@@ -22,7 +22,7 @@ import numpy as np  # noqa: E402
 from sklearn.metrics import classification_report  # noqa: E402
 
 from lsc.config import CLASSIFIER_PATH, DATA_RAW, FEATURE_VERSION, REPORTS_DIR  # noqa: E402
-from lsc.dataset import load_raw, to_features  # noqa: E402
+from lsc.dataset import filter_frames, load_raw, to_features  # noqa: E402
 from lsc.training import (MODELS, cross_validate, fit, person_splits,  # noqa: E402
                           save_confusion, top_confusions)
 
@@ -32,9 +32,11 @@ def main():
     ap.add_argument("--data", type=Path, action="append", help="Carpeta con CSV (repetible)")
     ap.add_argument("--out", type=Path, default=CLASSIFIER_PATH)
     ap.add_argument("--augment", type=int, default=5, help="Copias aumentadas por muestra")
+    ap.add_argument("--min-frame", type=int, default=0,
+                    help="Descartar frames de transición con índice menor (datasets de secuencias como LSC70)")
     args = ap.parse_args()
 
-    df = load_raw(args.data or [DATA_RAW])
+    df = filter_frames(load_raw(args.data or [DATA_RAW]), args.min_frame)
     X, y, groups = to_features(df)
     labels = sorted(np.unique(y))
     print(f"{len(X)} muestras | {len(labels)} clases | {len(np.unique(groups))} personas")
@@ -60,7 +62,7 @@ def main():
                    f"{best} ({scheme}) acc={r['accuracy']:.3f}")
     (REPORTS_DIR / "metrics.json").write_text(json.dumps({
         "scheme": scheme, "n_samples": int(len(X)), "n_persons": int(len(np.unique(groups))),
-        "augment": args.augment,
+        "augment": args.augment, "min_frame": args.min_frame,
         "accuracy": {k: v["accuracy"] for k, v in results.items()},
         "f1_macro": {k: v["f1_macro"] for k, v in results.items()}, "best": best,
     }, indent=2), encoding="utf-8")

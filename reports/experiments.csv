@@ -1,0 +1,7 @@
+fuente,validacion,personas,muestras,modelo,augment,accuracy,f1_macro
+publico,group-5-fold,70,9968,random_forest,0,0.6526,0.6613
+publico,group-5-fold,70,9968,random_forest,5,0.6609,0.6675
+publico,group-5-fold,70,9968,random_forest,10,0.6636,0.6700
+publico,group-5-fold,70,9968,mlp,0,0.6425,0.6468
+publico,group-5-fold,70,9968,mlp,5,0.6401,0.6436
+publico,group-5-fold,70,9968,mlp,10,0.6419,0.6467

@@ -99,11 +99,16 @@ en CSV, no el video, así que el dataset pesa poco y protege la privacidad de lo
   letras basura durante las transiciones.
 - Condiciones: **[COMPLETAR: luz, fondos, distancias]**
 
-**Dataset público (opcional): LSC70.** Dataset de la Universidad del Cauca (Mendeley Data, licencia CC BY 4.0):
-70 voluntarios, 47 señas y 35 208 imágenes. El subconjunto LSC70ANH contiene el alfabeto y los números con la
-mano dominante (120×120 px). Las imágenes se pasan por MediaPipe con `extract_images.py` para obtener keypoints
-en el mismo formato. Las imágenes pequeñas se amplían y se les agrega borde, porque el detector de palma falla
-cuando la mano llena toda la imagen. **[COMPLETAR: tasa de detección y letras disponibles]**
+**Dataset público: LSC70.** Dataset de la Universidad del Cauca (Mendeley Data, licencia CC BY 4.0):
+70 voluntarios, 47 señas y 35 208 imágenes tomadas con celular, sin controlar la luz ni la ropa. Cada seña tiene
+6 frames. Se usó el subconjunto **LSC70AN** (640×480, escena completa), porque se parece más a una webcam que los
+recortes de 120×120 de LSC70ANH. En una prueba con 2 personas, los dos subconjuntos dieron ~100 % de detección.
+Las imágenes se pasan por MediaPipe con `extract_images.py` para obtener keypoints en el mismo formato del
+dataset propio. Se tomaron solo las 24 letras estáticas.
+
+- Imágenes procesadas: 10 080 (70 personas × 24 letras × 6 frames).
+- **Mano detectada en 9 968 (98,9 %).** La peor letra fue B (96 %).
+- Los voluntarios no eran expertos en LSC, así que algunas señas pueden estar mal hechas (los autores lo advierten).
 
 **Data augmentation.** Sobre el vector de features se generan copias con rotación en el plano (±15°),
 escala (±8 %) y ruido gaussiano en las coordenadas y los ángulos. El ruido simula el temblor del detector.
@@ -140,25 +145,70 @@ la visualización, y las capturas.
 
 ### 5.1 Comparación de modelos
 
-Tabla generada con `python scripts/experiments.py` (archivo `reports/experiments.md`):
+Evaluación sobre LSC70 con GroupKFold(5) por persona: cada fold prueba con 14 personas que el modelo no vio.
+Hay 24 clases, así que el azar daría 4,2 %. Tabla generada con `python scripts/experiments.py`:
 
-**[COMPLETAR: pegar la tabla]**
+| Modelo | Augmentation | Accuracy | F1 macro |
+|---|---|---|---|
+| Random Forest | 0 | 0,653 | 0,661 |
+| Random Forest | ×5 | 0,661 | 0,667 |
+| **Random Forest** | **×10** | **0,664** | **0,670** |
+| MLP (128, 64) | 0 | 0,642 | 0,647 |
+| MLP (128, 64) | ×5 | 0,640 | 0,644 |
+| MLP (128, 64) | ×10 | 0,642 | 0,647 |
+
+- El **Random Forest supera al MLP** por ~2 puntos y es más rápido de entrenar.
+- La **data augmentation aporta poco** (+1,1 puntos en RF, nada en MLP). Con 70 personas, la variación real
+  entre personas ya es mucho mayor que la que simulan la rotación y el ruido.
+
+**[COMPLETAR cuando haya datos propios: filas "propio", "combinado" y "pub->propio" de `reports/experiments.md`]**
 
 ### 5.2 Matriz de confusión
 
 ![Matriz de confusión](../reports/confusion_matrix.png)
 
-**[COMPLETAR]** Letras que más se confunden (salida de `train.py`, "Confusiones más frecuentes") y por qué.
-Hipótesis a verificar:
-- Letras con la **misma forma de mano y distinta orientación** (pueden quedar muy cerca en las features).
-- Letras con un **dedo oculto** detrás de otros, donde MediaPipe estima mal los keypoints.
-- Diferencias **entre personas** en cómo hacen la seña.
+Pares que más se confunden (Random Forest, LSC70, personas no vistas):
+
+| Real → Predicha | Errores | Interpretación probable |
+|---|---|---|
+| E → C, C → E | 41, 38 | Dedos curvados en ambas; solo cambia cuánto se cierra la mano |
+| N → M, S → M | 39, 30 | Puño con dedos sobre el pulgar; se diferencian por cuántos dedos tapan el pulgar, que queda oculto |
+| H → A, H → S, H → G | 32, 28, 28 | Formas de puño parecidas que dependen de la orientación |
+| F → L | 32 | Pulgar e índice protagonistas en ambas |
+| V → R | 28 | Índice y medio extendidos; en R se cruzan, y el cruce casi no se ve de frente |
+
+Por clase, las mejores son D, L, T y K (F1 ≈ 0,80) y las peores S (0,40), H (0,44), Q (0,54), M y G (0,57).
+Los errores se concentran en **puños con el pulgar oculto** y en letras que se distinguen por **detalles finos de un
+dedo**. Es justo donde una sola cámara RGB y MediaPipe estiman peor los keypoints.
 
 ### 5.3 Efecto de la data augmentation y de los datos públicos
 
-**[COMPLETAR]** Comparar augment 0 / 5 / 10. Comparar datos propios, públicos y combinados, y el caso
-"entrenar con público → probar con propio". Si este último sale bajo, indica un cambio de dominio
-(otra cámara, resolución, iluminación y forma de hacer la seña).
+**¿Los frames de transición son ruido?** Cada seña de LSC70 tiene 6 frames, y se sospechaba que los primeros
+correspondían al movimiento hacia la seña. No es así: la accuracy es igual en todos los frames (0,645 a 0,664),
+y descartar los primeros frames no mejora nada (`scripts/analyze_frames.py`, `reports/accuracy_por_frame.png`).
+Los 6 frames muestran prácticamente la misma pose.
+
+**¿Ayudan features más ricas?** Se probó agregar la forma 3D de la mano expresada en su propio marco local
+(invariante a la rotación) y las distancias entre las puntas de los dedos. La accuracy pasó de 0,653 a 0,667:
+una mejora marginal, así que **el cuello de botella no son las features**.
+
+**¿Ayudan más personas?** Curva de aprendizaje (`scripts/learning_curve.py`, `reports/curva_aprendizaje.png`),
+probando con 14 personas fijas no vistas y promediando 3 repeticiones:
+
+| Personas en entrenamiento | 2 | 5 | 10 | 20 | 30 | 40 | 56 |
+|---|---|---|---|---|---|---|---|
+| Accuracy | 0,39 | 0,53 | 0,60 | 0,62 | 0,62 | 0,62 | 0,63 |
+
+- Con **2 personas** (lo que tendría un grupo que solo graba a sus integrantes) el modelo apenas llega al 39 %
+  con gente nueva. Por eso fue importante usar un dataset público.
+- La curva **se estanca en ~62 % desde 20 personas**. Agregar más personas del mismo tipo ya casi no ayuda.
+  El límite viene de la variación entre personas, de señas hechas por voluntarios no expertos y de
+  formas de mano que una sola cámara no logra distinguir.
+
+**[COMPLETAR con datos propios]** Comparar propio, público y combinado, y el caso "entrenar con público → probar
+con propio". Si este último sale bajo, indica un cambio de dominio (otra cámara, iluminación, forma de hacer la seña).
+Hipótesis: incluir los datos de la persona que hace la demo debería subir mucho la precisión para ella,
+porque el modelo ya conoce su forma de hacer las señas.
 
 ### 5.4 Demo en vivo
 
@@ -167,8 +217,11 @@ Hipótesis a verificar:
 ## 6. Conclusiones
 
 **[COMPLETAR con los números.]** Ideas base:
-- Usar keypoints de un modelo preentrenado reduce el problema a clasificar vectores pequeños, y con pocos datos
-  se logra **[X] %** de accuracy en personas no vistas.
+- Usar keypoints de un modelo preentrenado reduce el problema a clasificar vectores pequeños. Con 70 personas de
+  LSC70 se logra **66 % de accuracy en personas nunca vistas** con 24 clases (azar: 4 %), y el Random Forest
+  es el mejor modelo.
+- Más datos de personas distintas ayuda hasta ~20 personas y luego se estanca. Las letras confundidas (puños
+  con el pulgar oculto: M/N/S, E/C, H) marcan el límite de una sola cámara RGB.
 - La validación por persona es indispensable. **[Comparar contra el split aleatorio si se midió.]**
 - Las letras confundidas muestran los límites de usar una sola cámara y solo la mano.
 

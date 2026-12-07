@@ -57,13 +57,17 @@ python scripts/train.py --augment 5
 
 # 2b. (Opcional) Datos públicos LSC70: descargar a mano LSC70.zip desde
 #     https://data.mendeley.com/datasets/9ssyn8tff5/2 (CC BY 4.0), descomprimir en data/external/lsc70/
-python scripts/extract_images.py data/external/lsc70/<carpeta_LSC70ANH> --prefix lsc70 --dry-run
-python scripts/extract_images.py data/external/lsc70/<carpeta_LSC70ANH> --prefix lsc70
+#     (ya procesado: data/processed/ trae los keypoints de LSC70AN, no hace falta descargar)
+python scripts/extract_images.py data/external/lsc70/LSC70AN --prefix lsc70
 #   -> data/processed/lsc70_<persona>.csv
 
 # 2c. Tabla de resultados para el informe (RF vs MLP x augment x propio/público/combinado)
 python scripts/experiments.py
 #   -> reports/experiments.md
+
+# 2d. Análisis extra para el informe
+python scripts/learning_curve.py   # accuracy vs número de personas
+python scripts/analyze_frames.py   # accuracy por frame de la transición LSC70
 
 # 3. Demo en vivo
 python scripts/run_live.py                 # pose + traducción

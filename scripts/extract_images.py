@@ -41,6 +41,14 @@ def prepare(img: np.ndarray, flip: bool) -> np.ndarray:
     return img
 
 
+def frame_index(p: Path) -> int:
+    """Per01_A_3.jpg -> 3 (posición en la transición de 6 frames de LSC70)."""
+    try:
+        return int(p.stem.rsplit("_", 1)[1])
+    except (IndexError, ValueError):
+        return -1
+
+
 def normalize_label(name: str) -> str:
     return name.strip().upper()
 
@@ -96,7 +104,7 @@ def main():
                 hands = tracker.process(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
                 if hands:
                     h, w = img.shape[:2]
-                    writers[pid].write(pid, label, hands[0], w, h)
+                    writers[pid].write(pid, label, hands[0], w, h, frame=frame_index(p))
                     ok_count[label] += 1
             if i % 50 == 0:
                 print(f"  {i}/{len(groups)} grupos ...", flush=True)

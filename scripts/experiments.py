@@ -22,12 +22,12 @@ import numpy as np  # noqa: E402
 from sklearn.metrics import accuracy_score, f1_score  # noqa: E402
 
 from lsc.config import DATA_PROCESSED, DATA_RAW, REPORTS_DIR  # noqa: E402
-from lsc.dataset import load_raw, to_features  # noqa: E402
+from lsc.dataset import filter_frames, load_raw, to_features  # noqa: E402
 from lsc.training import MODELS, cross_validate, fit, person_splits  # noqa: E402
 
-def load(dirs):
+def load(dirs, min_frame=0):
     try:
-        return to_features(load_raw(dirs))
+        return to_features(filter_frames(load_raw(dirs), min_frame))
     except FileNotFoundError:
         return None
 
@@ -38,9 +38,11 @@ def main():
     ap.add_argument("--models", nargs="+", default=list(MODELS))
     ap.add_argument("--own", type=Path, default=DATA_RAW)
     ap.add_argument("--public", type=Path, default=DATA_PROCESSED)
+    ap.add_argument("--min-frame", type=int, default=0,
+                    help="Descartar frames de transición con índice menor (datasets de secuencias como LSC70)")
     args = ap.parse_args()
 
-    own, pub = load([args.own]), load([args.public])
+    own, pub = load([args.own]), load([args.public], args.min_frame)
     sources = {}
     if own is not None:
         sources["propio"] = own

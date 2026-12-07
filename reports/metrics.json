@@ -1,0 +1,15 @@
+{
+  "scheme": "group-5-fold",
+  "n_samples": 9968,
+  "n_persons": 70,
+  "augment": 5,
+  "accuracy": {
+    "random_forest": 0.6609149277688604,
+    "mlp": 0.6478731942215088
+  },
+  "f1_macro": {
+    "random_forest": 0.6674501341031873,
+    "mlp": 0.651800529137374
+  },
+  "best": "random_forest"
+}
