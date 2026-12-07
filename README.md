@@ -55,6 +55,16 @@ python scripts/collect.py --person companero --labels A,B,C --samples 200
 python scripts/train.py --augment 5
 #   -> models/static_letters.joblib, reports/confusion_matrix.png, reports/metrics.json
 
+# 2b. (Opcional) Datos públicos LSC70: descargar a mano LSC70.zip desde
+#     https://data.mendeley.com/datasets/9ssyn8tff5/2 (CC BY 4.0), descomprimir en data/external/lsc70/
+python scripts/extract_images.py data/external/lsc70/<carpeta_LSC70ANH> --prefix lsc70 --dry-run
+python scripts/extract_images.py data/external/lsc70/<carpeta_LSC70ANH> --prefix lsc70
+#   -> data/processed/lsc70_<persona>.csv
+
+# 2c. Tabla de resultados para el informe (RF vs MLP x augment x propio/público/combinado)
+python scripts/experiments.py
+#   -> reports/experiments.md
+
 # 3. Demo en vivo
 python scripts/run_live.py                 # pose + traducción
 python scripts/run_live.py --no-model      # solo seguimiento
@@ -66,11 +76,13 @@ python -m pytest -q
 ## Estructura
 
 ```
-lsc/            config, tracker (MediaPipe), pose, features, dataset, viz
-scripts/        collect.py, train.py, run_live.py
+lsc/            config, tracker (MediaPipe), pose, features, dataset, training, viz
+scripts/        collect.py, train.py, run_live.py, extract_images.py, experiments.py
 tests/          pruebas de pose y features con datos sintéticos
 data/raw/       un CSV de keypoints por persona (sí se versiona, pesa poco)
 reports/        matriz de confusión y métricas para el informe
+data/processed/ keypoints extraídos de datasets públicos
+docs/informe.md borrador del informe
 docs/plan.md    alcance, cronograma y reparto de tareas
 ```
 

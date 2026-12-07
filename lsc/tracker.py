@@ -29,17 +29,20 @@ class HandObservation:
 
 
 class HandTracker:
-    """Usa modo VIDEO: requiere timestamps crecientes. Pasar frames RGB ya espejados."""
+    """Modo VIDEO (por defecto): timestamps crecientes, frames RGB ya espejados.
+    Modo imagen (static_images=True): cada imagen es independiente (datasets de fotos).
+    """
 
-    def __init__(self, num_hands: int = 1, min_conf: float = 0.5):
+    def __init__(self, num_hands: int = 1, min_conf: float = 0.5, static_images: bool = False):
         import mediapipe as mp
         from mediapipe.tasks import python as mp_python
         from mediapipe.tasks.python import vision
 
         self._mp = mp
+        self._static = static_images
         options = vision.HandLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=str(ensure_model())),
-            running_mode=vision.RunningMode.VIDEO,
+            running_mode=vision.RunningMode.IMAGE if static_images else vision.RunningMode.VIDEO,
             num_hands=num_hands,
             min_hand_detection_confidence=min_conf,
             min_hand_presence_confidence=min_conf,
@@ -49,13 +52,15 @@ class HandTracker:
         self._last_ts = -1
 
     def process(self, rgb: np.ndarray) -> list[HandObservation]:
-        ts = int(time.monotonic() * 1000)
-        if ts <= self._last_ts:
-            ts = self._last_ts + 1
-        self._last_ts = ts
-
-        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=rgb)
-        res = self._landmarker.detect_for_video(image, ts)
+        image = self._mp.Image(image_format=self._mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
+        if self._static:
+            res = self._landmarker.detect(image)
+        else:
+            ts = int(time.monotonic() * 1000)
+            if ts <= self._last_ts:
+                ts = self._last_ts + 1
+            self._last_ts = ts
+            res = self._landmarker.detect_for_video(image, ts)
 
         hands = []
         for lms, wlms, handed in zip(res.hand_landmarks, res.hand_world_landmarks, res.handedness):

@@ -35,11 +35,14 @@ class SampleWriter:
         self._f.close()
 
 
-def load_raw(data_dir: Path):
+def load_raw(data_dirs):
+    """Carga todos los CSV de una carpeta o de una lista de carpetas."""
     import pandas as pd
-    files = sorted(Path(data_dir).glob("*.csv"))
+    if isinstance(data_dirs, (str, Path)):
+        data_dirs = [data_dirs]
+    files = sorted(f for d in data_dirs for f in Path(d).glob("*.csv"))
     if not files:
-        raise FileNotFoundError(f"No hay CSV en {data_dir}. Graba datos con scripts/collect.py")
+        raise FileNotFoundError(f"No hay CSV en {data_dirs}. Graba datos con scripts/collect.py")
     return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
 
 
