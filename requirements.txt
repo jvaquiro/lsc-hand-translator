@@ -1,0 +1,9 @@
+opencv-python>=4.8
+mediapipe>=0.10.14
+numpy
+scikit-learn
+pandas
+matplotlib
+joblib
+pyserial   # solo si usan la cámara pan-tilt con Arduino
+pytest

@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.vscode/
+.idea/
+
+# Modelos (se descargan / se entrenan)
+models/*.task
+models/*.joblib
+
+# Datos externos pesados (LSC70, LSC-54...). data/raw/*.csv SÍ se versiona (pesa poco).
+data/external/
+*.mp4
+*.avi

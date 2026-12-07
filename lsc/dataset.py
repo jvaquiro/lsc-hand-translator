@@ -1,0 +1,54 @@
+"""Lectura/escritura del dataset de keypoints (un CSV por persona en data/raw/)."""
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import numpy as np
+
+from .features import build_features
+from .tracker import HandObservation
+
+META_COLS = ["person", "label", "handedness", "width", "height"]
+LM_COLS = [f"lm{i}_{a}" for i in range(21) for a in "xyz"]
+WL_COLS = [f"wl{i}_{a}" for i in range(21) for a in "xyz"]
+COLUMNS = META_COLS + LM_COLS + WL_COLS
+
+
+class SampleWriter:
+    """Guarda keypoints crudos (no features) para poder recalcular features luego."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = not path.exists()
+        self._f = open(path, "a", newline="", encoding="utf-8")
+        self._w = csv.writer(self._f)
+        if new:
+            self._w.writerow(COLUMNS)
+
+    def write(self, person: str, label: str, hand: HandObservation, w: int, h: int):
+        self._w.writerow([person, label, hand.handedness, w, h,
+                          *np.round(hand.landmarks.ravel(), 6),
+                          *np.round(hand.world.ravel(), 6)])
+
+    def close(self):
+        self._f.close()
+
+
+def load_raw(data_dir: Path):
+    import pandas as pd
+    files = sorted(Path(data_dir).glob("*.csv"))
+    if not files:
+        raise FileNotFoundError(f"No hay CSV en {data_dir}. Graba datos con scripts/collect.py")
+    return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+
+
+def to_features(df) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """-> X (n, 78), y (labels), groups (persona) para validar por persona."""
+    lm = df[LM_COLS].to_numpy(np.float32).reshape(-1, 21, 3)
+    wl = df[WL_COLS].to_numpy(np.float32).reshape(-1, 21, 3)
+    X = np.stack([
+        build_features(lm[i], wl[i], int(r.width), int(r.height), r.handedness)
+        for i, r in enumerate(df.itertuples(index=False))
+    ])
+    return X, df["label"].astype(str).to_numpy(), df["person"].astype(str).to_numpy()
