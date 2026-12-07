@@ -3,7 +3,6 @@
 Uso:
     python scripts/run_live.py                       # usa models/static_letters.joblib si existe
     python scripts/run_live.py --no-model            # solo seguimiento / pose
-    python scripts/run_live.py --serial COM3         # envía dx,dy al Arduino (pan-tilt)
     python scripts/run_live.py --video demo.mp4      # desde archivo
 
 Teclas: Q salir | C borrar texto | ESPACIO agregar espacio | BACKSPACE borrar letra
@@ -52,13 +51,6 @@ class LetterDecoder:
         return current
 
 
-def open_serial(port):
-    if not port:
-        return None
-    import serial  # pyserial
-    return serial.Serial(port, 115200, timeout=0)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--camera", type=int, default=0)
@@ -68,7 +60,6 @@ def main():
     ap.add_argument("--vote", type=int, default=10)
     ap.add_argument("--min-conf", type=float, default=0.6)
     ap.add_argument("--hold", type=int, default=15, help="Frames estables para escribir la letra")
-    ap.add_argument("--serial", type=str, default=None, help="Puerto del Arduino, p. ej. COM3")
     args = ap.parse_args()
 
     clf = None
@@ -85,7 +76,6 @@ def main():
     cap = cv2.VideoCapture(args.video if args.video else args.camera)
     if not cap.isOpened():
         sys.exit("No se pudo abrir la fuente de video")
-    ser = open_serial(args.serial)
     decoder = LetterDecoder(args.vote, args.min_conf, args.hold)
     motion = MotionEstimator()
     K = None
@@ -138,8 +128,6 @@ def main():
                     j = int(np.argmax(proba))
                     label, conf = str(clf.classes_[j]), float(proba[j])
                     lines.append(f"Pred: {label} ({conf:.2f})")
-                if ser is not None:
-                    ser.write(f"{dx:.0f},{dy:.0f}\n".encode())
             else:
                 motion.reset()
 
@@ -160,8 +148,6 @@ def main():
                 decoder.text = decoder.text[:-1]
 
     cap.release()
-    if ser is not None:
-        ser.close()
     cv2.destroyAllWindows()
 
 

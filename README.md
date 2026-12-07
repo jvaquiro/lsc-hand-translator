@@ -17,7 +17,6 @@ Proyecto final de **Inteligencia Artificial & Mini Robots**. Base: proyecto 2 de
 | Ejes 3D sobre la mano | `cv2.drawFrameAxes` | `lsc/viz.py` |
 | Vector de movimiento (vx, vy, vz) | Diferencia de t entre frames, suavizada (EMA) | `lsc/pose.py: MotionEstimator` |
 | **Extra: traducción** | Random Forest / MLP sobre 78 features + votación temporal | `scripts/train.py`, `scripts/run_live.py` |
-| **Mini robot** | dx, dy por serial → Arduino → cámara pan-tilt | `robot/pan_tilt/pan_tilt.ino` |
 
 ## Pipeline
 
@@ -26,7 +25,6 @@ Webcam → MediaPipe (21 keypoints 2D + 3D)
        → pose: centro, dx/dy, ángulos, R/t (solvePnP), velocidad
        → features: muñeca como origen, escala por palma, zurdos espejados (63 + 15 ángulos)
        → clasificador (RF vs MLP) → votación en N frames → texto
-       → (opcional) dx,dy → Arduino → servos pan-tilt
 ```
 
 ## Instalación
@@ -60,7 +58,6 @@ python scripts/train.py --augment 5
 # 3. Demo en vivo
 python scripts/run_live.py                 # pose + traducción
 python scripts/run_live.py --no-model      # solo seguimiento
-python scripts/run_live.py --serial COM3   # además mueve la cámara pan-tilt
 
 # Pruebas (sin cámara)
 python -m pytest -q
@@ -71,7 +68,6 @@ python -m pytest -q
 ```
 lsc/            config, tracker (MediaPipe), pose, features, dataset, viz
 scripts/        collect.py, train.py, run_live.py
-robot/pan_tilt/ sketch Arduino para seguir la mano con 2 servos
 tests/          pruebas de pose y features con datos sintéticos
 data/raw/       un CSV de keypoints por persona (sí se versiona, pesa poco)
 reports/        matriz de confusión y métricas para el informe
@@ -79,6 +75,8 @@ docs/plan.md    alcance, cronograma y reparto de tareas
 ```
 
 ## Alcance
+
+Solo software: captura con webcam y procesamiento. **Sin hardware** (no Arduino ni servos).
 
 - **Nivel 1 (entregable):** letras estáticas del alfabeto LSC.
 - **Nivel 2 (si alcanza):** letras con movimiento / pocas palabras → secuencias de ~30 frames + LSTM/GRU.

@@ -44,7 +44,7 @@ def bounding_box(px: np.ndarray, w: int, h: int, margin: int = 20) -> tuple[int,
 
 
 def center_and_displacement(bbox, w: int, h: int):
-    """Centro del bbox y (dx, dy) = centro_mano - centro_frame (px). Para control servovisual."""
+    """Centro del bbox y (dx, dy) = centro_mano - centro_frame (px)."""
     x0, y0, x1, y1 = bbox
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     return (cx, cy), (cx - w / 2, cy - h / 2)
