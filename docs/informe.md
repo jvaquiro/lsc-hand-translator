@@ -181,6 +181,11 @@ Por clase, las mejores son D, L, T y K (F1 ≈ 0,80) y las peores S (0,40), H (0
 Los errores se concentran en **puños con el pulgar oculto** y en letras que se distinguen por **detalles finos de un
 dedo**. Es justo donde una sola cámara RGB y MediaPipe estiman peor los keypoints.
 
+Además, al revisar las imágenes de LSC70, **G, H y S salen borrosas por movimiento** en varios voluntarios.
+Eso sugiere que en la LSC estas letras llevan movimiento, así que un solo frame no basta para reconocerlas.
+**[VERIFICAR con el diccionario INSOR.]** Si se confirma, deberían pasar al nivel 2 (secuencias),
+igual que J, Ñ y Z.
+
 ### 5.3 Efecto de la data augmentation y de los datos públicos
 
 **¿Los frames de transición son ruido?** Cada seña de LSC70 tiene 6 frames, y se sospechaba que los primeros
