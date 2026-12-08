@@ -51,6 +51,9 @@ El modelo de MediaPipe (`models/hand_landmarker.task`) se descarga solo la prime
 python scripts/collect.py --person andres
 python scripts/collect.py --person companero --labels A,B,C --samples 200
 
+# 1b. Alternativa: grabar con el celular (un video por letra: A.mp4, B.mp4, ..., NADA.mp4)
+python scripts/extract_videos.py videos/<persona> --person <persona>
+
 # 2. Entrenar (valida dejando una persona fuera si hay >= 2 personas)
 python scripts/train.py --augment 5
 #   -> models/static_letters.joblib, reports/confusion_matrix.png, reports/metrics.json
