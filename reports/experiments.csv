@@ -1,9 +1,9 @@
 fuente,validacion,personas,muestras,modelo,augment,accuracy,f1_macro
-propio,random-80/20,1,2473,random_forest,0,0.9838,0.9860
+propio,random-80/20,1,2619,random_forest,0,0.9809,0.9817
 publico,group-5-fold,70,9968,random_forest,0,0.6526,0.6613
-combinado,group-5-fold,71,12441,random_forest,0,0.6000,0.6092
-pub->propio,train público / test propio,1,2473,random_forest,0,0.3963,0.3403
-pers. solo propio,test: 2ª mitad de videos propios,1,1230,random_forest,0,0.7740,0.7949
-pers. publico,test: 2ª mitad de videos propios,1,1230,random_forest,0,0.4236,0.3709
-pers. publico+propio,test: 2ª mitad de videos propios,1,1230,random_forest,0,0.7171,0.7334
-pers. publico+propio x9,test: 2ª mitad de videos propios,1,1230,random_forest,0,0.8163,0.8141
+combinado,group-5-fold,71,12587,random_forest,0,0.5912,0.5813
+pub->propio,train público / test propio,1,2475,random_forest,0,0.3964,0.3454
+pers. solo propio,test: 2ª mitad de videos propios,1,1303,random_forest,0,0.7913,0.7835
+pers. publico,test: 2ª mitad de videos propios,1,1231,random_forest,0,0.4232,0.3706
+pers. publico+propio,test: 2ª mitad de videos propios,1,1303,random_forest,0,0.7053,0.7181
+pers. publico+propio x9,test: 2ª mitad de videos propios,1,1303,random_forest,0,0.8250,0.8287

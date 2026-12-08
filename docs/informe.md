@@ -94,14 +94,16 @@ con mano detectada. `extract_videos.py` procesa videos grabados con el celular, 
 descarta los primeros y últimos 0,7 s, toma 1 de cada 2 frames y avisa cuando la detección es baja. Solo se guardan
 los keypoints en CSV, no los videos, así que el dataset pesa poco y protege la privacidad de los participantes.
 
-- Participantes: 1 (Julián, mano dominante **[COMPLETAR]**). **[COMPLETAR si graba la Persona A u otras personas]**
+- Participantes: 1 (Julián, diestro). **[COMPLETAR si graba la Persona A u otras personas]**
 - Grabación: celular en vertical (478×850, 30 fps), fondo de pared y puerta, luz natural de interior,
   un video de 4 a 20 s por letra, moviendo un poco la mano durante la toma.
-- Muestras: 2 473 de 23 letras (la mano se detectó en el 87 % de los frames procesados).
-  - `C` se excluyó: la mano quedaba cortada por el borde, y solo se detectó en el 4 % de los frames.
-  - `NADA` se excluyó: el video duraba 2,5 s y la mano formaba una A.
+- Muestras: 2 619 de 24 letras + `NADA`.
+  - `NADA` se tuvo que regrabar: la primera toma duraba 2,5 s y la mano formaba una A, lo que habría enseñado
+    al modelo que "A = nada". La nueva toma es la mano abierta y relajada (palma y dorso), con 144 muestras.
+  - `C` casi no se detecta (7 % de los frames, aun regrabada con la mano completa en el cuadro). Vista de perfil,
+    la C deja los dedos tapados unos con otros y MediaPipe no encuentra la mano. Con un umbral de confianza más bajo
+    sube solo al ~20 %. En el modelo, la C depende casi solo de LSC70, donde la mano se ve más de frente.
   - `J` está fuera del alcance (lleva movimiento).
-  - **[ACTUALIZAR si se regraban C y NADA]**
 - Clases objetivo: las 24 letras estáticas + `NADA` (mano relajada, sin seña), que sirve para no escribir letras
   basura durante las transiciones.
 
@@ -225,14 +227,14 @@ Random Forest, sin augmentation general:
 | Entrenamiento | Accuracy en la 2ª mitad de los videos propios |
 |---|---|
 | Solo LSC70 (70 personas, nunca vio a Julián) | 0,42 |
-| Solo datos propios (1ª mitad) | 0,77 |
-| LSC70 + propios, mismo peso | 0,72 |
-| **LSC70 + propios reforzados ×9** (8 copias aumentadas de los propios) | **0,82** |
+| Solo datos propios (1ª mitad) | 0,79 |
+| LSC70 + propios, mismo peso | 0,71 |
+| **LSC70 + propios reforzados ×9** (8 copias aumentadas de los propios) | **0,83** |
 
 - **Hay un cambio de dominio grande.** El modelo entrenado solo con LSC70 baja de 66 % (personas de LSC70) a 42 %
   con Julián: otra cámara, otra orientación del celular, otra forma de hacer las señas.
-- **Mezclar sin más empeora.** Los 10 000 ejemplos de LSC70 "ahogan" a los ~1 200 propios (72 % vs 77 %).
-- **Reforzar los datos propios da el mejor resultado (82 %).** El modelo conserva la variedad de 70 personas
+- **Mezclar sin más empeora.** Los 10 000 ejemplos de LSC70 "ahogan" a los ~1 200 propios (71 % vs 79 %).
+- **Reforzar los datos propios da el mejor resultado (83 %).** El modelo conserva la variedad de 70 personas
   y aprende la forma de señar del usuario. Es una forma simple de *fine-tuning* o personalización, y es el modelo
   usado en la demo (`train.py --public data/processed --own-boost 8`).
 - Letras que siguen fallando con Julián (en una corrida con 84 %): H (16 %, se confunde con N), O (38 %, con E
@@ -254,7 +256,7 @@ Tabla completa: `reports/experiments.md`.
 - **La validación por persona es indispensable.** Con frames aleatorios de una misma persona se obtiene 98 %,
   pero el mismo modelo LSC70 solo logra 42 % con una persona nueva grabada con otra cámara.
 - **La personalización funciona.** Agregar los datos de quien hará la demo, con más peso, sube la precisión
-  para esa persona de 42 % a 82 %, conservando lo aprendido de las 70 personas de LSC70.
+  para esa persona de 42 % a 83 %, conservando lo aprendido de las 70 personas de LSC70.
 
 ## 7. Trabajo futuro
 
