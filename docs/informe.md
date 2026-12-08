@@ -89,15 +89,21 @@ Esto es transfer learning: reutilizamos la representación aprendida por MediaPi
 
 ### 3.4 Datos
 
-**Dataset propio.** El script `collect.py` muestra la letra que hay que hacer y graba 150 frames con mano detectada
-por letra. Durante la grabación la persona varía un poco el ángulo y la distancia. Se guardan los keypoints crudos
-en CSV, no el video, así que el dataset pesa poco y protege la privacidad de los participantes.
+**Dataset propio.** Hay dos formas de grabar. `collect.py` usa la webcam: muestra la letra y graba 150 frames
+con mano detectada. `extract_videos.py` procesa videos grabados con el celular, uno por letra (`A.mp4`, `B.mp4`…):
+descarta los primeros y últimos 0,7 s, toma 1 de cada 2 frames y avisa cuando la detección es baja. Solo se guardan
+los keypoints en CSV, no los videos, así que el dataset pesa poco y protege la privacidad de los participantes.
 
-- Participantes: **[COMPLETAR: número de personas, mano dominante de cada una]**
-- Muestras: **[COMPLETAR: total y por clase]**
-- Clases: **[COMPLETAR: lista final de letras]** + `NADA` (mano relajada, sin seña), que sirve para no escribir
-  letras basura durante las transiciones.
-- Condiciones: **[COMPLETAR: luz, fondos, distancias]**
+- Participantes: 1 (Julián, mano dominante **[COMPLETAR]**). **[COMPLETAR si graba la Persona A u otras personas]**
+- Grabación: celular en vertical (478×850, 30 fps), fondo de pared y puerta, luz natural de interior,
+  un video de 4 a 20 s por letra, moviendo un poco la mano durante la toma.
+- Muestras: 2 473 de 23 letras (la mano se detectó en el 87 % de los frames procesados).
+  - `C` se excluyó: la mano quedaba cortada por el borde, y solo se detectó en el 4 % de los frames.
+  - `NADA` se excluyó: el video duraba 2,5 s y la mano formaba una A.
+  - `J` está fuera del alcance (lleva movimiento).
+  - **[ACTUALIZAR si se regraban C y NADA]**
+- Clases objetivo: las 24 letras estáticas + `NADA` (mano relajada, sin seña), que sirve para no escribir letras
+  basura durante las transiciones.
 
 **Dataset público: LSC70.** Dataset de la Universidad del Cauca (Mendeley Data, licencia CC BY 4.0):
 70 voluntarios, 47 señas y 35 208 imágenes tomadas con celular, sin controlar la luz ni la ropa. Cada seña tiene
@@ -210,10 +216,29 @@ probando con 14 personas fijas no vistas y promediando 3 repeticiones:
   El límite viene de la variación entre personas, de señas hechas por voluntarios no expertos y de
   formas de mano que una sola cámara no logra distinguir.
 
-**[COMPLETAR con datos propios]** Comparar propio, público y combinado, y el caso "entrenar con público → probar
-con propio". Si este último sale bajo, indica un cambio de dominio (otra cámara, iluminación, forma de hacer la seña).
-Hipótesis: incluir los datos de la persona que hace la demo debería subir mucho la precisión para ella,
-porque el modelo ya conoce su forma de hacer las señas.
+**¿Funciona el modelo con nuestras manos? Personalización.** Para la demo lo que importa es que funcione con la
+persona que hace las señas. Los videos propios se dividieron en el tiempo: la **primera mitad de cada video
+entrena y la segunda mitad prueba**. Si se mezclaran frames al azar, frames casi idénticos quedarían en
+entrenamiento y en prueba, y la precisión saldría inflada (eso pasa con el split aleatorio: 98 %).
+Random Forest, sin augmentation general:
+
+| Entrenamiento | Accuracy en la 2ª mitad de los videos propios |
+|---|---|
+| Solo LSC70 (70 personas, nunca vio a Julián) | 0,42 |
+| Solo datos propios (1ª mitad) | 0,77 |
+| LSC70 + propios, mismo peso | 0,72 |
+| **LSC70 + propios reforzados ×9** (8 copias aumentadas de los propios) | **0,82** |
+
+- **Hay un cambio de dominio grande.** El modelo entrenado solo con LSC70 baja de 66 % (personas de LSC70) a 42 %
+  con Julián: otra cámara, otra orientación del celular, otra forma de hacer las señas.
+- **Mezclar sin más empeora.** Los 10 000 ejemplos de LSC70 "ahogan" a los ~1 200 propios (72 % vs 77 %).
+- **Reforzar los datos propios da el mejor resultado (82 %).** El modelo conserva la variedad de 70 personas
+  y aprende la forma de señar del usuario. Es una forma simple de *fine-tuning* o personalización, y es el modelo
+  usado en la demo (`train.py --public data/processed --own-boost 8`).
+- Letras que siguen fallando con Julián (en una corrida con 84 %): H (16 %, se confunde con N), O (38 %, con E
+  y Q), M (58 %, con W), X (60 %) y N (74 %). El resultado varía ±2 puntos según la augmentation aleatoria.
+
+Tabla completa: `reports/experiments.md`.
 
 ### 5.4 Demo en vivo
 
@@ -221,14 +246,15 @@ porque el modelo ya conoce su forma de hacer las señas.
 
 ## 6. Conclusiones
 
-**[COMPLETAR con los números.]** Ideas base:
 - Usar keypoints de un modelo preentrenado reduce el problema a clasificar vectores pequeños. Con 70 personas de
   LSC70 se logra **66 % de accuracy en personas nunca vistas** con 24 clases (azar: 4 %), y el Random Forest
   es el mejor modelo.
 - Más datos de personas distintas ayuda hasta ~20 personas y luego se estanca. Las letras confundidas (puños
   con el pulgar oculto: M/N/S, E/C, H) marcan el límite de una sola cámara RGB.
-- La validación por persona es indispensable. **[Comparar contra el split aleatorio si se midió.]**
-- Las letras confundidas muestran los límites de usar una sola cámara y solo la mano.
+- **La validación por persona es indispensable.** Con frames aleatorios de una misma persona se obtiene 98 %,
+  pero el mismo modelo LSC70 solo logra 42 % con una persona nueva grabada con otra cámara.
+- **La personalización funciona.** Agregar los datos de quien hará la demo, con más peso, sube la precisión
+  para esa persona de 42 % a 82 %, conservando lo aprendido de las 70 personas de LSC70.
 
 ## 7. Trabajo futuro
 

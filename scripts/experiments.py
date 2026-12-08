@@ -13,6 +13,7 @@ Uso:
 Salida: reports/experiments.csv y reports/experiments.md (tabla lista para pegar).
 """
 import argparse
+import gc
 import sys
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from sklearn.metrics import accuracy_score, f1_score  # noqa: E402
 
 from lsc.config import DATA_PROCESSED, DATA_RAW, REPORTS_DIR  # noqa: E402
 from lsc.dataset import filter_frames, load_raw, to_features  # noqa: E402
+from lsc.features import augment  # noqa: E402
 from lsc.training import MODELS, cross_validate, fit, person_splits  # noqa: E402
 
 def load(dirs, min_frame=0):
@@ -75,6 +77,38 @@ def main():
                 rows.append(("pub->propio", "train público / test propio", len(np.unique(go)),
                              int(common.sum()), m, n_aug, acc, f1))
                 print(f"pub->propio {m:14s} aug={n_aug:2d}  acc={acc:.3f}  f1={f1:.3f}", flush=True)
+
+    if own is not None:
+        # Personalización: 1ª mitad de cada video propio para entrenar, 2ª mitad para probar.
+        # Split temporal (no aleatorio) para que frames casi idénticos no queden a ambos lados.
+        Xo, yo, go = own
+        pos = np.zeros(len(yo))
+        for key in set(zip(go, yo)):
+            idx = np.where((go == key[0]) & (yo == key[1]))[0]
+            pos[idx] = np.arange(len(idx)) / len(idx)
+        tr, te = pos < 0.5, pos >= 0.5
+        configs = {"pers. solo propio": (Xo[tr], yo[tr])}
+        if pub is not None:
+            Xp, yp, _ = pub
+            configs["pers. publico"] = (Xp, yp)
+            configs["pers. publico+propio"] = (np.concatenate([Xp, Xo[tr]]), np.concatenate([yp, yo[tr]]))
+            boost = 8
+            configs[f"pers. publico+propio x{boost + 1}"] = (
+                np.concatenate([Xp, Xo[tr], augment(Xo[tr], boost, rng)]),
+                np.concatenate([yp, yo[tr], np.tile(yo[tr], boost)]))
+        for name, (Xt, yt) in configs.items():
+            for m in args.models:
+                for n_aug in args.augment:
+                    model = fit(MODELS[m], Xt, yt, n_aug, rng)
+                    ok = np.isin(yo[te], np.unique(yt))
+                    pred = model.predict(Xo[te][ok])
+                    acc = accuracy_score(yo[te][ok], pred)
+                    f1 = f1_score(yo[te][ok], pred, average="macro", zero_division=0)
+                    rows.append((name, "test: 2ª mitad de videos propios", len(np.unique(go)),
+                                 int(ok.sum()), m, n_aug, acc, f1))
+                    print(f"{name:22s} {m:14s} aug={n_aug:2d}  acc={acc:.3f}  f1={f1:.3f}", flush=True)
+                    del model
+                    gc.collect()   # cada RF ocupa ~1 GB: liberar antes del siguiente
 
     REPORTS_DIR.mkdir(exist_ok=True)
     header = ["fuente", "validacion", "personas", "muestras", "modelo", "augment", "accuracy", "f1_macro"]

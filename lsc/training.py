@@ -13,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 from .features import augment
 
 MODELS = {
-    "random_forest": RandomForestClassifier(n_estimators=300, n_jobs=-1, random_state=0),
+    "random_forest": RandomForestClassifier(n_estimators=300, n_jobs=2, random_state=0),  # n_jobs bajo: poca RAM
     "mlp": make_pipeline(StandardScaler(),
                          MLPClassifier(hidden_layer_sizes=(128, 64), max_iter=800,
                                        early_stopping=True, random_state=0)),

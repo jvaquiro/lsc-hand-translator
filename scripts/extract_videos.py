@@ -39,14 +39,19 @@ def main():
     ap.add_argument("--skip", type=float, default=0.7, help="Segundos a descartar al inicio y al final")
     ap.add_argument("--rotate", type=int, choices=[0, 90, 180, 270], default=0)
     ap.add_argument("--max-width", type=int, default=960, help="Reducir resolución para ir más rápido")
+    ap.add_argument("--exclude", default="", help="Letras a ignorar, separadas por coma (p. ej. NADA)")
+    ap.add_argument("--all-labels", action="store_true", help="Guardar también letras fuera de STATIC_LABELS")
     args = ap.parse_args()
 
     videos = sorted(p for p in args.folder.iterdir() if p.suffix.lower() in VIDEO_EXT)
     if not videos:
         sys.exit(f"No hay videos en {args.folder}")
+    exclude = {e.strip().upper() for e in args.exclude.split(",") if e.strip()}
     unknown = sorted({label_from_name(v) for v in videos} - set(STATIC_LABELS))
-    if unknown:
-        print(f"AVISO: etiquetas que no están en STATIC_LABELS (se guardan igual): {unknown}")
+    if unknown and not args.all_labels:
+        print(f"Se ignoran (no están en STATIC_LABELS): {unknown}")
+        exclude |= set(unknown)
+    videos = [v for v in videos if label_from_name(v) not in exclude]
 
     out = DATA_RAW / f"{args.person}.csv"
     writer = SampleWriter(out)
