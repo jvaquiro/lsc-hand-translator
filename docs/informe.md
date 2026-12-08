@@ -169,7 +169,7 @@ Hay 24 clases, así que el azar daría 4,2 %. Tabla generada con `python scripts
 - La **data augmentation aporta poco** (+1,1 puntos en RF, nada en MLP). Con 70 personas, la variación real
   entre personas ya es mucho mayor que la que simulan la rotación y el ruido.
 
-**[COMPLETAR cuando haya datos propios: filas "propio", "combinado" y "pub->propio" de `reports/experiments.md`]**
+Los resultados con datos propios (cambio de dominio y personalización) están en la sección 5.3.
 
 ### 5.2 Matriz de confusión
 
@@ -267,12 +267,10 @@ Tabla completa: `reports/experiments.md`.
 
 ## Referencias
 
-1. Universidad de La Sabana. Dataset LSC-54 (keypoints 3D de LSC). **[COMPLETAR cita exacta si se menciona;
-   si no se usa, borrar]**
-2. Universidad del Cauca. *Speak in Colombian Sign Language: A Dynamic LSC70 Database*. Mendeley Data, V2.
+1. Universidad del Cauca. *Speak in Colombian Sign Language: A Dynamic LSC70 Database*. Mendeley Data, V2.
    DOI: 10.17632/9ssyn8tff5.2. Licencia CC BY 4.0. Artículo: *Data in Brief* 58 (2025) 111213.
-3. Lugaresi, C. et al. (2019). MediaPipe: A Framework for Building Perception Pipelines. arXiv:1906.08172.
-4. Zhang, F. et al. (2020). MediaPipe Hands: On-device Real-time Hand Tracking. arXiv:2006.10214.
-5. INSOR. *Diccionario básico de la Lengua de Señas Colombiana*.
-6. Congreso de Colombia. Ley 324 de 1996.
-7. Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. *JMLR* 12, 2825-2830.
+2. Lugaresi, C. et al. (2019). MediaPipe: A Framework for Building Perception Pipelines. arXiv:1906.08172.
+3. Zhang, F. et al. (2020). MediaPipe Hands: On-device Real-time Hand Tracking. arXiv:2006.10214.
+4. INSOR. *Diccionario básico de la Lengua de Señas Colombiana*.
+5. Congreso de Colombia. Ley 324 de 1996.
+6. Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. *JMLR* 12, 2825-2830.
