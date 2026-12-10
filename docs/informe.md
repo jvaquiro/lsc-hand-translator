@@ -145,9 +145,114 @@ El clasificador da una predicción por frame, y esa predicción oscila entre let
 
 ## 4. Seguimiento y pose de la mano
 
-**[Persona A]** Explicar el centro y (dx, dy), los ángulos de las articulaciones, el marco local de la mano
-(muñeca y nudillos), solvePnP para obtener R y t, los ángulos de Euler, el vector de movimiento con EMA,
-la visualización, y las capturas.
+De cada frame, MediaPipe HandLandmarker entrega los 21 keypoints en dos formas: coordenadas de imagen
+normalizadas (x, y en [0, 1], z relativo) y *world landmarks* 3D en metros con el origen cerca del centro
+de la mano. A partir de esos keypoints se calculan las salidas de pose que pide el curso. El código está en
+`lsc/pose.py` y se dibuja en vivo en `scripts/run_live.py`.
+
+### 4.1 Centro y desplazamiento (dx, dy)
+
+Primero se pasan los 21 keypoints de coordenadas normalizadas a píxeles multiplicando por el ancho y el alto
+del frame. Con esos puntos se calcula una caja (*bounding box*) que encierra la mano, con un margen de 20 px.
+El **centro** es el punto medio de esa caja, (cx, cy).
+
+El **desplazamiento** mide dónde está la mano respecto al centro de la imagen:
+
+```
+(dx, dy) = (cx − w/2, cy − h/2)
+```
+
+Es decir, dx y dy son cero cuando la mano está centrada, positivos hacia la derecha y hacia abajo. Dan una
+idea rápida de la ubicación de la mano en el cuadro, en píxeles. En la visualización se dibujan la caja (verde),
+una cruz amarilla en el centro del frame y una flecha amarilla desde esa cruz hasta el centro de la mano, que
+representa el vector (dx, dy).
+
+### 4.2 Ángulos de las articulaciones
+
+Cada dedo es una cadena de keypoints que va de la muñeca a la punta. El pulgar es `[0, 1, 2, 3, 4]`, el índice
+`[0, 5, 6, 7, 8]`, y así los cinco. Por cada dedo se calculan **tres ángulos**, uno en cada articulación interna
+de la cadena (MCP, PIP y DIP en los dedos largos; CMC, MCP e IP en el pulgar). En total son 15 ángulos.
+
+El ángulo en una articulación `b`, con vecinos `a` y `c`, es el ángulo entre los segmentos `b→a` y `b→c`:
+
+```
+ángulo(a, b, c) = arccos( (b→a) · (b→c) / (|b→a| · |b→c|) )
+```
+
+Un dedo estirado da un ángulo cercano a **180°** y un dedo doblado da un ángulo menor. Estos ángulos se calculan
+con los keypoints 3D (*world landmarks*), no con los de imagen, para que no dependan de la perspectiva de la cámara.
+Describen la forma de la mano, que es lo que más distingue a unas letras de otras, y por eso entran también en el
+vector de features (sección 3.3), divididos por 180.
+
+### 4.3 Marco local de la mano
+
+Para hablar de la orientación de la mano se construye un sistema de coordenadas propio, pegado a la mano, con
+origen en la **muñeca** (keypoint 0). Sus tres ejes se arman con tres keypoints estables:
+
+- **Eje y:** de la muñeca al nudillo del dedo medio (keypoint 9). Apunta "hacia los dedos".
+- **Eje z:** normal a la palma. Se obtiene con el producto cruz entre el vector que une el nudillo del índice
+  (keypoint 5) con el del meñique (keypoint 17) y el eje y.
+- **Eje x:** el producto cruz y × z, que completa un marco derecho (ortonormal).
+
+Usar la muñeca y los nudillos del índice, el medio y el meñique, que casi no se mueven al doblar los dedos, hace
+que el marco dependa de cómo está colocada la mano y no de qué letra forma. Este marco cumple dos papeles: es la
+referencia para medir la orientación 3D (sección 4.4) y, al expresar los keypoints en él, da una forma de la mano
+invariante a la rotación (la feature extra que se probó en la sección 5.3).
+
+### 4.4 Pose 3D con solvePnP y ángulos de Euler
+
+La rotación y la traslación de la mano respecto a la cámara se estiman con `cv2.solvePnP`, el método clásico de
+*Perspective-n-Point*: dados puntos 3D de un objeto y sus proyecciones 2D en la imagen, encuentra la pose de la
+cámara que mejor explica esas proyecciones. Aquí:
+
+- Los **puntos 3D** son los 21 keypoints expresados en el marco local de la mano (sección 4.3), en metros.
+- Los **puntos 2D** son esos mismos keypoints en píxeles.
+- La **matriz de la cámara** K se arma con una aproximación de la distancia focal igual al ancho de la imagen
+  (f ≈ w) y el centro óptico en la mitad del frame. Es una aproximación: calibrar la cámara con un tablero de
+  ajedrez mejoraría sobre todo la traslación t (queda como trabajo futuro, sección 7).
+
+solvePnP (variante `SOLVEPNP_SQPNP`) devuelve un vector de rotación de Rodrigues, que con `cv2.Rodrigues` se
+convierte en la matriz de rotación **R** (3×3), y el vector de traslación **t** (3×1, en metros), que es la
+posición de la muñeca respecto a la cámara.
+
+La matriz R es exacta pero poco legible, así que se traduce a tres **ángulos de Euler** más intuitivos:
+
+- **yaw** (giro alrededor del eje y): la mano apunta a izquierda o derecha.
+- **pitch** (giro alrededor del eje x): la mano se inclina arriba o abajo.
+- **roll** (giro alrededor del eje z): la mano gira sobre sí misma, palma o dorso.
+
+Se obtienen de las entradas de R con `arctan2`, con el caso especial de *gimbal lock* (cuando pitch se acerca a
+±90° y yaw y roll dejan de ser independientes). Importante: la orientación **no se normaliza** en el vector de
+features, porque distingue algunas letras (sección 3.3). En la visualización, `cv2.drawFrameAxes` proyecta los
+tres ejes del marco de la mano sobre la imagen (rojo = x, verde = y, azul = z).
+
+### 4.5 Vector de movimiento suavizado (EMA)
+
+El movimiento se estima por diferencia entre frames, dividida por el tiempo transcurrido: la velocidad 2D (v2d)
+del centro en píxeles por segundo, y la velocidad 3D (v3d) de la traslación t en metros por segundo. La diferencia
+cruda entre dos frames es ruidosa (el detector tiembla unos píxeles de un frame al siguiente), así que se suaviza
+con una **media móvil exponencial** (EMA), con α = 0,3:
+
+```
+v ← α · (medición nueva) + (1 − α) · v
+```
+
+Un α bajo da más peso al historial y produce una velocidad más estable pero con algo de retraso; α = 0,3 es un
+compromiso entre estabilidad y respuesta. Cuando la mano desaparece del cuadro, el estimador se reinicia para no
+arrastrar una velocidad vieja. Este vector de movimiento sirve de base para el nivel 2 (letras con movimiento),
+donde la trayectoria, y no un solo frame, define la seña.
+
+### 4.6 Visualización
+
+`scripts/run_live.py` dibuja todo sobre el video en tiempo real: los 21 keypoints y sus conexiones, la caja y el
+centro de la mano, la flecha de (dx, dy), los ejes 3D del marco de la mano, y un panel con los números (FPS,
+mano detectada y confianza, centro, dx/dy, t, yaw/pitch/roll, velocidades y los 15 ángulos). Cuando hay un modelo
+cargado, abajo se muestra la letra predicha y el texto que se va deletreando.
+
+**[COMPLETAR]** Captura de la demo mostrando los ejes 3D, la caja y el panel de datos
+(`reports/pose_demo.png`), por ejemplo:
+
+![Pose de la mano en la demo en vivo](../reports/pose_demo.png)
 
 ## 5. Resultados
 
