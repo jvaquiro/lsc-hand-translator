@@ -94,8 +94,13 @@ con mano detectada. `extract_videos.py` procesa videos grabados con el celular, 
 descarta los primeros y últimos 0,7 s, toma 1 de cada 2 frames y avisa cuando la detección es baja. Solo se guardan
 los keypoints en CSV, no los videos, así que el dataset pesa poco y protege la privacidad de los participantes.
 
-- Participantes: 1 (Julián, diestro). **[COMPLETAR si graba la Persona A u otras personas]**
-- Grabación: celular en vertical (478×850, 30 fps), fondo de pared y puerta, luz natural de interior,
+- Participantes: 3, con 5 343 muestras en total.
+  - `julian`: Julián, diestro, grabado por el equipo (detalles abajo).
+  - `kathleen`: 982 muestras, de un video público de enseñanza del abecedario LSC en YouTube. Se cortó por letra
+    y se recortó a la región de la mano (384×384), sin la cara. La N casi no se detecta (32 % de los frames).
+  - `other`: 1 742 muestras, de un video de celular (478×850) cortado por letra, con la mano sobre fondo negro.
+  - Solo Julián grabó `NADA`.
+- Grabación de Julián: celular en vertical (478×850, 30 fps), fondo de pared y puerta, luz natural de interior,
   un video de 4 a 20 s por letra, moviendo un poco la mano durante la toma.
 - Muestras: 2 619 de 24 letras + `NADA`.
   - `NADA` se tuvo que regrabar: la primera toma duraba 2,5 s y la mano formaba una A, lo que habría enseñado
@@ -346,6 +351,25 @@ Random Forest, sin augmentation general:
 
 Tabla completa: `reports/experiments.md`.
 
+**¿Y con una persona nueva? Más personas grabadas con celular.** Con las 3 personas de video se dejó fuera una
+persona a la vez y se entrenó sin ella; la prueba son todos sus frames (`scripts/unseen_person.py`, Random Forest):
+
+| Persona de prueba | Solo LSC70 | Solo las otras 2 personas de video | LSC70 + otras 2 reforzadas ×9 |
+|---|---|---|---|
+| julian | 0,40 | 0,76 | 0,77 |
+| kathleen | 0,85 | 0,41 | 0,80 |
+| other | 0,45 | 0,90 | 0,90 |
+| **Promedio** | **0,57** | **0,69** | **0,83** |
+
+- **Combinar las dos fuentes es lo más robusto: 83 % con personas que el modelo nunca vio**, frente a 57 % solo
+  con LSC70. Cada fuente cubre lo que le falta a la otra: kathleen se parece a LSC70 (85 %), mientras que julian
+  y other se parecen entre sí (90 % y 76 %) y no a LSC70.
+- Con Julián fuera del entrenamiento se obtiene 77 %, casi lo mismo que personalizando con sus propios videos
+  (83 %). Pocas personas grabadas en condiciones parecidas a la demo valen más que muchas en otras condiciones.
+- Con 3 personas de video el resultado depende mucho de quién queda fuera; hacen falta más personas para una cifra
+  estable.
+- El modelo de demo se entrena con LSC70 + las 3 personas reforzadas ×9 (73 personas, 15 311 muestras base).
+
 ### 5.4 Demo en vivo
 
 **[COMPLETAR]** Palabras deletreadas de prueba, cuántas salieron bien y la latencia aproximada (FPS).
@@ -361,6 +385,8 @@ Tabla completa: `reports/experiments.md`.
   pero el mismo modelo LSC70 solo logra 42 % con una persona nueva grabada con otra cámara.
 - **La personalización funciona.** Agregar los datos de quien hará la demo, con más peso, sube la precisión
   para esa persona de 42 % a 83 %, conservando lo aprendido de las 70 personas de LSC70.
+- **Unas pocas personas grabadas con celular también generalizan.** Con LSC70 + 2 personas de video, el modelo
+  logra 83 % en promedio con una tercera persona que no vio, frente a 57 % solo con LSC70.
 
 ## 7. Trabajo futuro
 

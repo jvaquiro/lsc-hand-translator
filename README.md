@@ -71,6 +71,7 @@ python scripts/experiments.py
 # 2d. Análisis extra para el informe
 python scripts/learning_curve.py   # accuracy vs número de personas
 python scripts/analyze_frames.py   # accuracy por frame de la transición LSC70
+python scripts/unseen_person.py    # accuracy con una persona propia nueva (deja fuera una a la vez)
 
 # 3. Demo en vivo
 python scripts/run_live.py                 # pose + traducción
