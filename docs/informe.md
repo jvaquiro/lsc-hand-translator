@@ -249,8 +249,7 @@ centro de la mano, la flecha de (dx, dy), los ejes 3D del marco de la mano, y un
 mano detectada y confianza, centro, dx/dy, t, yaw/pitch/roll, velocidades y los 15 ángulos). Cuando hay un modelo
 cargado, abajo se muestra la letra predicha y el texto que se va deletreando.
 
-**[COMPLETAR]** Captura de la demo mostrando los ejes 3D, la caja y el panel de datos
-(`reports/pose_demo.png`), por ejemplo:
+Captura de la demo mostrando los ejes 3D, la caja y el panel de datos:
 
 ![Pose de la mano en la demo en vivo](../reports/pose_demo.png)
 
